@@ -9,7 +9,7 @@ from src.analyzer import read_document, tokenize
 def main():
     # Accept command-line arguments
     parser = argparse.ArgumentParser()
-    parser.add_argument("file_path", type = Path, help = "Write the file path here")
+    parser.add_argument("file_path", type=Path, help="Write the file path here")
     args = parser.parse_args()
 
     # Read the document
@@ -24,7 +24,7 @@ def main():
     total_words = len(words)
     unique_words = len(set(words))
 
-    #Display the results 
+    # Display the results
     print("Document analysis")
     print("---------------------------------")
     print(f"Total line count in the document : {total_lines}")
@@ -32,10 +32,10 @@ def main():
     print(f"Total count of unique words in the document : {unique_words} \n")
     print("Most frequent words: \n")
     top5 = Counter(words).most_common(5)
-    #Alternate - Counter(word_freq).most_common(5)
+    # Alternate - Counter(word_freq).most_common(5)
     for k, v in top5:
         print(f"{k} : {v}")
-    
+
 
 if __name__ == "__main__":
     main()
