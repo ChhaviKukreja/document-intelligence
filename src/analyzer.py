@@ -1,5 +1,5 @@
-from pathlib import Path
 import re
+from pathlib import Path
 
 def read_document (file_path: Path) -> tuple[str, int]:
     # Read the document, handle missing files and empty documents gracefully.
