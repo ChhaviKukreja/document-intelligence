@@ -18,7 +18,6 @@ class TestAnalyzer:
         assert read_document(test_file) == ("", 0)
 
     def test_read_document_missing_file(self, tmp_path):
-        # missing file or permission issue
         with pytest.raises(FileNotFoundError):
             read_document(tmp_path / "missing.txt")
 

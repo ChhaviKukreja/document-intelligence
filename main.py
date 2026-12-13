@@ -7,6 +7,16 @@ from src.analyzer import read_document, tokenize
 
 
 def main():
+    """Parse command-line arguments and display document statistics.
+
+    Validates the input file, processes its content, and displays
+    line count, word count, unique word count, and the five most
+    frequent words.
+
+    Raises:
+        SystemExit: If argument parsing, file validation,
+            or document reading fails.
+    """
     # Accept command-line arguments
     parser = argparse.ArgumentParser()
     parser.add_argument("file_path", type=Path, help="Write the file path here")
@@ -32,7 +42,6 @@ def main():
     print(f"Total count of unique words in the document : {unique_words} \n")
     print("Most frequent words: \n")
     top5 = Counter(words).most_common(5)
-    # Alternate - Counter(word_freq).most_common(5)
     for k, v in top5:
         print(f"{k} : {v}")
 
