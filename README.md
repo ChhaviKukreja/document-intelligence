@@ -1,23 +1,23 @@
+
 # Document Intelligence
 
-A lightweight Python command-line tool for analysing text documents and extracting textual statistics in human-readable and machine-readable formats.
+A lightweight Python application for analysing UTF-8 plain-text documents and extracting textual statistics through a command-line interface and a reusable Python analysis engine.
 
 ## Objective
 
-Build a modular, reliable and extensible document analysis tool while applying software engineering principles, efficient data structures, automated testing and command-line interface development.
+Build a modular, reliable and extensible document analysis tool while applying software engineering principles, efficient data structures, automated testing and application integration.
 
 ## Features
 
-- Command-line interface using `argparse`.
 - UTF-8 text document reading and validation.
 - Text normalisation and tokenisation using regular expressions.
-- Total line count.
-- Total word count.
-- Unique word count.
+- Total line count, word count and unique word count.
 - Top five most frequent words.
 - Efficient frequency counting using `collections.Counter`.
 - Human-readable and JSON output formats.
-- Exception handling for invalid file paths and document-reading errors.
+- Reusable analysis engine independent of the CLI.
+- Configurable top-k frequency selection through a helper function.
+- Exception handling for invalid paths and document-reading errors.
 - Automated unit and CLI integration testing using pytest.
 - Code linting and formatting using Ruff.
 
@@ -27,6 +27,8 @@ Build a modular, reliable and extensible document analysis tool while applying s
 document-intelligence/
 ├── data/
 │   └── sample.txt
+├── docs/
+│   └── skill-design.md
 ├── src/
 │   ├── __init__.py
 │   └── analyzer.py
@@ -41,27 +43,24 @@ document-intelligence/
 
 ## Installation
 
+Python 3.12 is the development and testing environment.
+
 Clone the repository and navigate to the project directory.
 
-Create a virtual environment:
+Create and activate a virtual environment on Linux or WSL:
 
 ```bash
 python3 -m venv .venv
-```
-
-Activate the virtual environment on Linux or WSL:
-
-```bash
 source .venv/bin/activate
 ```
 
 Install development dependencies:
 
 ```bash
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 ```
 
-The application itself uses Python's standard library and does not require external runtime dependencies.
+The application uses Python's standard library and does not require external runtime dependencies.
 
 ## Usage
 
@@ -90,7 +89,7 @@ build : 1
 
 ### JSON Output
 
-Use the optional `--json` flag to generate structured, machine-readable output.
+Use the optional `--json` flag to generate machine-readable output.
 
 ```bash
 python main.py data/sample.txt --json
@@ -118,7 +117,7 @@ The flag can also be specified before the file path:
 python main.py --json data/sample.txt
 ```
 
-JSON output can be redirected to a file for further processing or integration with external applications:
+Export results to a JSON file:
 
 ```bash
 python main.py data/sample.txt --json > analysis.json
@@ -130,32 +129,83 @@ python main.py data/sample.txt --json > analysis.json
 python main.py --help
 ```
 
+### Programmatic Usage
+
+The analysis engine can be imported directly into another Python application.
+
+```python
+from src.analyzer import analyze_document
+
+text = "AI helps engineers.\nEngineers build AI."
+result = analyze_document(text)
+
+print(result)
+```
+
+To analyse a local document programmatically:
+
+```python
+from pathlib import Path
+from src.analyzer import read_document, analyze_document
+
+text = read_document(Path("data/sample.txt"))
+result = analyze_document(text)
+
+print(result)
+```
+
+The analysis engine returns a Python dictionary without requiring command-line arguments or printing results.
+
+## Architecture
+
+The application separates document processing from input handling and presentation.
+
+```mermaid
+flowchart TD
+    A[CLI User] --> B[main.py]
+    C[External Python Application] --> D[Analysis Engine]
+    B --> D
+    D --> E[Structured Statistics]
+```
+
+The shared analysis engine can be reused by future interfaces such as REST APIs and AI agent tools.
+
+### Core Components
+
+| Component | Responsibility |
+|---|---|
+| `read_document()` | Read UTF-8 file content |
+| `tokenize()` | Normalise text and extract lowercase tokens |
+| `count_lines()` | Calculate the number of lines |
+| `get_top_words()` | Retrieve the k most frequent words from a Counter |
+| `analyze_document()` | Generate structured document statistics |
+| `main()` | Handle CLI arguments, file validation and output formatting |
+
+### Processing Pipeline
+
+1. Obtain document content.
+2. Calculate the number of lines.
+3. Normalise and tokenise the text.
+4. Build a word-frequency counter.
+5. Calculate total and unique word counts.
+6. Extract the five most frequent words.
+7. Return structured statistics.
+8. Present results in the requested format.
+
+A single `Counter` instance is reused for unique word counting and frequent word selection, avoiding redundant frequency calculations.
+
 ## JSON Output Structure
 
-| Field | Data type | Description |
+| Field | Data Type | Description |
 |---|---|---|
-| `total_lines` | Integer | Number of lines in the document |
+| `total_lines` | Integer | Number of lines |
 | `total_words` | Integer | Total number of tokens |
 | `unique_words` | Integer | Number of distinct tokens |
-| `top_words` | Object | Up to five most frequent words and their frequencies |
+| `top_words` | Object | Up to five frequent words and their counts |
 
-All four fields are present in successful JSON responses, including those generated for empty documents.
+All four fields are present in successful responses, including empty documents.
 
-Words with equal frequencies are selected according to their first occurrence in the document. Consumers should not rely on JSON object key ordering to determine word rankings.
-
-## Implementation
-
-The application follows the following processing pipeline:
-
-1. Parse command-line arguments.
-2. Validate the input file.
-3. Read the document and calculate its line count.
-4. Normalise and tokenise the document.
-5. Build a word-frequency dictionary.
-6. Calculate document statistics.
-7. Display results in the requested output format.
-
-Frequency counting is performed using `collections.Counter`. The same frequency dictionary is reused to calculate the unique word count and retrieve the five most frequent words, avoiding redundant computation.
+Words with equal frequencies are selected according to their first occurrence in the document. Consumers should not rely on JSON object ordering to determine rankings.
 
 ## Error Handling
 
@@ -166,68 +216,75 @@ The application handles:
 - Directory paths supplied instead of files.
 - File-reading errors.
 - Unicode decoding errors.
+- Negative values of `k` in `get_top_words()`.
 
-Empty documents are treated as valid inputs and produce zero-valued statistics.
+Empty documents are valid inputs and produce zero-valued statistics.
 
-### Exit Codes
+### CLI Exit Codes
 
-| Exit code | Meaning |
+| Exit Code | Meaning |
 |---|---|
-| `0` | Successful execution |
-| `1` | File validation or document-reading failure |
+| `0` | Successful execution or help output |
+| `1` | File validation, document-reading or runtime failure |
 | `2` | Command-line argument parsing failure |
 
-Successful results are written to standard output, while handled error messages are written to standard error.
+Successful CLI results are written to standard output, while handled errors are written to standard error.
+
+### Top-K Edge Cases
+
+| Scenario | Behaviour |
+|---|---|
+| Empty frequency counter | Returns an empty dictionary |
+| `k = 0` | Returns an empty dictionary |
+| `k < 0` | Raises `ValueError` |
+| Fewer than k unique words | Returns all available words |
+
+The `get_top_words()` helper supports configurable values of `k`. The current CLI and `analyze_document()` function use a fixed value of five.
 
 ## Automated Testing
 
-The project includes both unit tests and CLI integration tests.
+The project contains 30 automated test cases, including 24 unit test cases and six CLI integration tests.
 
 ### Unit Tests
 
 Located in `tests/test_analyzer.py`.
 
-The unit tests validate individual document-processing functions, including:
-
-- Reading valid documents.
-- Reading empty documents.
-- Handling non-existent files.
-- Text normalisation.
-- Tokenisation.
-- Punctuation handling.
-- Whitespace handling.
-- Empty input handling.
+| Function | Test Coverage |
+|---|---|
+| `read_document()` | Valid file, empty file, missing file |
+| `tokenize()` | Basic text, empty input, punctuation, whitespace, case normalisation, numbers and underscores |
+| `get_top_words()` | Top-k selection, zero k, negative k, fewer than k unique words |
+| `count_lines()` | Multiline text, empty text, trailing newline |
+| `analyze_document()` | Complete document statistics and empty input |
 
 ### CLI Integration Tests
 
 Located in `tests/test_cli.py`.
 
-Integration tests execute the application as a separate Python process using `subprocess.run()`.
+The tests execute the application as a separate Python process using `subprocess.run()`.
 
-The test suite verifies:
-
-| Test scenario | Expected behaviour |
+| Test Scenario | Expected Behaviour |
 |---|---|
 | Default output | Correct human-readable statistics |
 | JSON output | Valid JSON containing accurate statistics |
-| JSON flag before file path | Successful execution regardless of argument order |
-| Empty document | Zero counts and an empty frequency dictionary |
-| Missing file | Appropriate error message and exit code `1` |
+| JSON flag before file path | Successful argument parsing |
+| Empty document | Zero counts and empty frequency dictionary |
+| Missing file | Error message and exit code `1` |
 | Missing required argument | Argument parsing error and exit code `2` |
 
-The integration tests use pytest's `tmp_path` fixture to create isolated temporary documents and `sys.executable` to execute the application using the current Python interpreter.
+The tests use pytest's `tmp_path` fixture for isolated temporary documents and `sys.executable` to use the current Python interpreter.
 
 ### Running Tests
 
-Run all commands from the project root.
+Execute all commands from the project root.
 
-Execute the complete test suite:
+Run the complete test suite:
 
 ```bash
 python -m pytest
 ```
 
-Execute tests with detailed output:
+Run tests with detailed output:
 
 ```bash
 python -m pytest -v
@@ -247,19 +304,19 @@ python -m pytest tests/test_cli.py
 
 ## Code Quality
 
-Check for linting violations:
+Check linting:
 
 ```bash
 ruff check .
 ```
 
-Check code formatting:
+Check formatting:
 
 ```bash
 ruff format --check .
 ```
 
-Apply code formatting:
+Apply formatting:
 
 ```bash
 ruff format .
@@ -269,8 +326,8 @@ ruff format .
 
 - Python
 - argparse
-- collections.Counter
 - pathlib
+- collections.Counter
 - Regular expressions
 - JSON
 - subprocess
@@ -282,40 +339,43 @@ ruff format .
 
 - Supports UTF-8 plain-text documents only.
 - Loads the entire document into memory.
-- Displays a maximum of five frequent words.
+- The CLI and analysis engine return a maximum of five frequent words.
 - Contractions may be split into separate tokens.
-- Multilingual tokenisation and Unicode normalisation require further improvements.
-- JSON object ordering does not provide portable ranking guarantees.
-- Error messages are not yet structured for machine-readable consumption.
-- CLI integration tests currently assume execution from the project root.
+- Multilingual tokenisation and Unicode normalisation require improvements.
+- JSON object ordering does not guarantee portable ranking.
+- Error messages are not structured for machine-readable consumption.
+- Some filesystem validation errors may produce an unhandled traceback.
+- CLI integration tests assume execution from the project root.
 - Does not perform semantic or contextual text analysis.
 
 ## Future Improvements
 
+### Application Interfaces
+
+- Expose document analysis through a REST API using FastAPI.
+- Introduce request and response validation.
+- Add API integration tests.
+- Package the application as an AI agent skill.
+- Explore MCP-based integration.
+
 ### Document Processing
 
-- Improved contraction and apostrophe handling.
-- Unicode normalisation and multilingual tokenisation.
+- Configurable analysis parameters.
 - Stop-word filtering.
+- Improved contraction handling.
+- Unicode normalisation and multilingual tokenisation.
 - Reading time estimation.
 - Vocabulary diversity analysis.
-- Configurable number of most frequent words.
+- PDF and DOCX support.
 
 ### Software Engineering
 
-- Separation of document analysis from CLI presentation.
-- Reusable document analysis interface.
-- Improved filesystem exception handling.
-- Expanded automated test coverage.
-- Test parametrization and portability.
-- Streaming document processing for large files.
+- Formal JSON output schema.
+- Structured error responses.
+- Improved test coverage and portability.
+- Streaming document processing.
 - Runtime and memory benchmarking.
 
-### Application Integration
+## Agent Integration
 
-- Formal JSON output schema.
-- Ordered representation of word rankings.
-- Structured error responses.
-- Support for PDF and Word documents.
-- Integration with external applications and AI agents.
-- Advanced natural language processing capabilities.
+The proposed agent workflow, supported interfaces, output contract and acceptance criteria are documented in [docs/skill-design.md](docs/skill-design.md).
