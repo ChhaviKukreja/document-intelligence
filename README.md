@@ -1,24 +1,27 @@
 
 # Document Intelligence
 
-A lightweight Python application for analysing UTF-8 plain-text documents and extracting textual statistics through a command-line interface and a reusable Python analysis engine.
+A lightweight Python application for analysing plain-text documents and extracting structured textual statistics through a command-line interface, a reusable Python analysis engine and a REST API.
 
 ## Objective
 
-Build a modular, reliable and extensible document analysis tool while applying software engineering principles, efficient data structures, automated testing and application integration.
+Build a modular, reliable and extensible document analysis application while applying software engineering principles, efficient data structures, automated testing, API development and AI agent integration.
 
 ## Features
 
 - UTF-8 text document reading and validation.
-- Text normalisation and tokenisation using regular expressions.
+- Regular expression-based text normalisation and tokenisation.
 - Total line count, word count and unique word count.
 - Top five most frequent words.
 - Efficient frequency counting using `collections.Counter`.
-- Human-readable and JSON output formats.
-- Reusable analysis engine independent of the CLI.
+- Human-readable and JSON CLI output.
+- Reusable analysis engine independent of application interfaces.
+- REST API implemented using FastAPI.
+- Request validation using Pydantic.
+- Interactive API documentation through Swagger UI.
 - Configurable top-k frequency selection through a helper function.
-- Exception handling for invalid paths and document-reading errors.
-- Automated unit and CLI integration testing using pytest.
+- Exception handling for document-reading errors.
+- Automated unit, CLI integration and API integration tests.
 - Code linting and formatting using Ruff.
 
 ## Project Structure
@@ -31,21 +34,39 @@ document-intelligence/
 │   └── skill-design.md
 ├── src/
 │   ├── __init__.py
-│   └── analyzer.py
+│   ├── analyzer.py
+│   └── api.py
 ├── tests/
 │   ├── test_analyzer.py
-│   └── test_cli.py
+│   ├── test_cli.py
+│   └── test_api.py
 ├── main.py
+├── requirements.txt
 ├── requirements-dev.txt
 ├── .gitignore
 └── README.md
 ```
 
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Core application development |
+| Regular expressions | Text normalisation and tokenisation |
+| collections.Counter | Word frequency calculation |
+| argparse | Command-line argument parsing |
+| FastAPI | REST API development |
+| Pydantic | Request validation |
+| Uvicorn | ASGI application server |
+| HTTPX2 | HTTP client for API testing |
+| pytest | Automated testing |
+| Ruff | Code linting and formatting |
+
 ## Installation
 
 Python 3.12 is the development and testing environment.
 
-Clone the repository and navigate to the project directory.
+Clone the repository and navigate to the project root.
 
 Create and activate a virtual environment on Linux or WSL:
 
@@ -54,17 +75,31 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install development dependencies:
+### Runtime Dependencies
+
+Install dependencies required to run the REST API:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+The core analysis engine and CLI use Python's standard library and can operate independently of the REST API dependencies.
+
+### Development Dependencies
+
+Install runtime and development dependencies:
 
 ```bash
 python -m pip install -r requirements-dev.txt
 ```
 
-The application uses Python's standard library and does not require external runtime dependencies.
+The development requirements include the runtime requirements, testing dependencies and code quality tools.
 
 ## Usage
 
-### Standard Output
+### 1. Command-Line Interface
+
+Analyse a local text document:
 
 ```bash
 python main.py data/sample.txt
@@ -95,7 +130,7 @@ Use the optional `--json` flag to generate machine-readable output.
 python main.py data/sample.txt --json
 ```
 
-Example output:
+Example response:
 
 ```json
 {
@@ -123,13 +158,13 @@ Export results to a JSON file:
 python main.py data/sample.txt --json > analysis.json
 ```
 
-### Help
+Display available command-line arguments:
 
 ```bash
 python main.py --help
 ```
 
-### Programmatic Usage
+### 2. Programmatic Usage
 
 The analysis engine can be imported directly into another Python application.
 
@@ -142,11 +177,11 @@ result = analyze_document(text)
 print(result)
 ```
 
-To analyse a local document programmatically:
+Analyse a local document programmatically:
 
 ```python
 from pathlib import Path
-from src.analyzer import read_document, analyze_document
+from src.analyzer import analyze_document, read_document
 
 text = read_document(Path("data/sample.txt"))
 result = analyze_document(text)
@@ -154,21 +189,170 @@ result = analyze_document(text)
 print(result)
 ```
 
-The analysis engine returns a Python dictionary without requiring command-line arguments or printing results.
+The analysis engine returns a Python dictionary independently of command-line argument parsing, HTTP request handling and output formatting.
+
+### 3. REST API
+
+Start the development server from the project root:
+
+```bash
+python -m uvicorn src.api:app --reload
+```
+
+The application is available at:
+
+```text
+http://127.0.0.1:8000
+```
+
+The `--reload` flag is intended for local development.
+
+### Interactive API Documentation
+
+Swagger UI:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+ReDoc:
+
+```text
+http://127.0.0.1:8000/redoc
+```
+
+OpenAPI specification:
+
+```text
+http://127.0.0.1:8000/openapi.json
+```
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Check application availability |
+| POST | `/analyze` | Analyse raw document text |
+
+### Health Check
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+Response:
+
+```json
+{
+    "status": "ok"
+}
+```
+
+HTTP status: `200 OK`
+
+### Analyse Document
+
+```bash
+curl -X POST http://127.0.0.1:8000/analyze \
+    -H "Content-Type: application/json" \
+    -d '{"text": "AI helps engineers. Engineers build AI."}'
+```
+
+Request body:
+
+```json
+{
+    "text": "AI helps engineers. Engineers build AI."
+}
+```
+
+Response:
+
+```json
+{
+    "total_lines": 1,
+    "total_words": 6,
+    "unique_words": 4,
+    "top_words": {
+        "ai": 2,
+        "engineers": 2,
+        "helps": 1,
+        "build": 1
+    }
+}
+```
+
+HTTP status: `200 OK`
+
+### Request Schema
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `text` | String | Yes | Raw document content |
+
+The API validates incoming requests using a Pydantic model.
+
+Empty strings are accepted as valid inputs.
+
+The API accepts document content rather than local file paths. It does not currently support direct file uploads.
+
+### Invalid Requests
+
+Example request with a missing required field:
+
+```json
+{}
+```
+
+Example validation response:
+
+```json
+{
+    "detail": [
+        {
+            "type": "missing",
+            "loc": ["body", "text"],
+            "msg": "Field required",
+            "input": {}
+        }
+    ]
+}
+```
+
+HTTP status: `422 Unprocessable Content`
+
+The exact validation response may vary across FastAPI and Pydantic versions.
+
+### HTTP Status Codes
+
+| Status Code | Meaning |
+|---|---|
+| 200 | Successful request |
+| 404 | Requested endpoint does not exist |
+| 405 | HTTP method not allowed |
+| 422 | Request validation failed |
+| 500 | Unexpected internal server error |
 
 ## Architecture
 
-The application separates document processing from input handling and presentation.
+The application separates input handling, document analysis and output presentation.
 
 ```mermaid
 flowchart TD
     A[CLI User] --> B[main.py]
-    C[External Python Application] --> D[Analysis Engine]
-    B --> D
-    D --> E[Structured Statistics]
+    C[HTTP Client] --> D[src/api.py]
+    E[Python Application] --> F[Shared Analysis Engine]
+    B --> G[Read Local Document]
+    G --> F
+    D --> H[Pydantic Request Validation]
+    H --> F
+    F --> I[Structured Statistics]
+    I --> J[CLI Output]
+    I --> K[HTTP JSON Response]
+    I --> L[Python Dictionary]
 ```
 
-The shared analysis engine can be reused by future interfaces such as REST APIs and AI agent tools.
+All supported interfaces reuse the same analysis engine, ensuring consistent statistical computation and avoiding duplicated business logic.
 
 ### Core Components
 
@@ -177,129 +361,194 @@ The shared analysis engine can be reused by future interfaces such as REST APIs 
 | `read_document()` | Read UTF-8 file content |
 | `tokenize()` | Normalise text and extract lowercase tokens |
 | `count_lines()` | Calculate the number of lines |
-| `get_top_words()` | Retrieve the k most frequent words from a Counter |
+| `get_top_words()` | Retrieve the k most frequent words |
 | `analyze_document()` | Generate structured document statistics |
-| `main()` | Handle CLI arguments, file validation and output formatting |
+| `main()` | Handle CLI arguments, file validation and output |
+| `DocumentText` | Validate incoming API requests |
+| `healthcheck()` | Report API availability |
+| `analyze_document_api()` | Handle HTTP document analysis requests |
 
 ### Processing Pipeline
 
-1. Obtain document content.
+1. Obtain document content through the CLI, Python interface or REST API.
 2. Calculate the number of lines.
-3. Normalise and tokenise the text.
-4. Build a word-frequency counter.
-5. Calculate total and unique word counts.
-6. Extract the five most frequent words.
-7. Return structured statistics.
-8. Present results in the requested format.
+3. Replace punctuation and non-word characters with spaces.
+4. Convert text to lowercase.
+5. Extract individual tokens.
+6. Build a word-frequency counter.
+7. Calculate total and unique word counts.
+8. Retrieve the five most frequent words.
+9. Return structured statistics.
+10. Present results through the selected interface.
 
-A single `Counter` instance is reused for unique word counting and frequent word selection, avoiding redundant frequency calculations.
+A single `Counter` instance is reused for unique word counting and frequent word selection.
 
-## JSON Output Structure
+## Output Contract
 
 | Field | Data Type | Description |
 |---|---|---|
-| `total_lines` | Integer | Number of lines |
+| `total_lines` | Integer | Total number of lines |
 | `total_words` | Integer | Total number of tokens |
-| `unique_words` | Integer | Number of distinct tokens |
-| `top_words` | Object | Up to five frequent words and their counts |
+| `unique_words` | Integer | Total number of distinct tokens |
+| `top_words` | Dictionary | Up to five frequent words mapped to their counts |
 
-All four fields are present in successful responses, including empty documents.
+The CLI JSON output, Python interface and REST API share the same statistical output structure.
 
-Words with equal frequencies are selected according to their first occurrence in the document. Consumers should not rely on JSON object ordering to determine rankings.
+### Analysis Behaviour
+
+- Tokenisation is case-insensitive through lowercase conversion.
+- Punctuation is replaced with spaces.
+- Alphanumeric characters and underscores are preserved.
+- Whitespace separates tokens.
+- Empty documents return zero counts.
+- Whitespace-only documents may contain lines but no words.
+- A trailing newline does not create an additional line.
+- Fewer than five unique words result in all available words being returned.
+- Equal-frequency words are selected according to their first occurrence in the input.
+
+Consumers should not rely on JSON object key ordering to determine word rankings.
+
+### Empty Document Response
+
+```json
+{
+    "total_lines": 0,
+    "total_words": 0,
+    "unique_words": 0,
+    "top_words": {}
+}
+```
+
+## Complexity Analysis
+
+Let:
+
+- N represent the number of characters in the document.
+- W represent the total number of tokens.
+- U represent the number of unique tokens.
+- K represent the requested number of frequent words.
+
+| Operation | Time Complexity | Additional Space Complexity |
+|---|---|---|
+| Document reading | O(N) | O(N) |
+| Line counting | O(N) | O(N) |
+| Tokenisation | O(N) | O(N) |
+| Frequency counting | O(N + W), expected | O(U) entries |
+| Total word count | O(1) | O(1) |
+| Unique word count | O(1) | O(1) |
+| Top-k selection | O(U log K) | O(K) |
+| Complete analysis | O(N), expected | O(N) |
+
+The top-k complexity assumes 1 < K < U. For K greater than or equal to U, selection may require sorting all unique words.
+
+The application uses a fixed K of five, making frequent word selection linear in the number of unique tokens.
+
+The frequency counter retains unique word strings, whose combined character length also contributes to memory consumption.
+
+### Performance Considerations
+
+Although the analysis algorithm has linear expected time complexity, the implementation performs multiple text traversals and creates intermediate data structures.
+
+Potential memory bottlenecks include:
+
+- Loading the complete document into memory.
+- Creating a temporary list of lines.
+- Creating normalised and lowercase strings.
+- Materialising all tokens in a list.
+- Maintaining a frequency counter for unique tokens.
+
+Large-document processing may require significantly more memory than the original document size.
+
+Streaming and lazy tokenisation are planned improvements.
 
 ## Error Handling
 
-The application handles:
-
-- Missing required command-line arguments.
-- Invalid or non-existent file paths.
-- Directory paths supplied instead of files.
-- File-reading errors.
-- Unicode decoding errors.
-- Negative values of `k` in `get_top_words()`.
-
-Empty documents are valid inputs and produce zero-valued statistics.
-
-### CLI Exit Codes
+### CLI
 
 | Exit Code | Meaning |
 |---|---|
-| `0` | Successful execution or help output |
-| `1` | File validation, document-reading or runtime failure |
-| `2` | Command-line argument parsing failure |
+| 0 | Successful execution |
+| 1 | File validation, reading or runtime failure |
+| 2 | Invalid command-line arguments |
 
-Successful CLI results are written to standard output, while handled errors are written to standard error.
+The CLI handles common file-reading failures, including invalid paths, inaccessible documents and invalid UTF-8 content.
 
-### Top-K Edge Cases
+### Python Interface
 
-| Scenario | Behaviour |
-|---|---|
-| Empty frequency counter | Returns an empty dictionary |
-| `k = 0` | Returns an empty dictionary |
-| `k < 0` | Raises `ValueError` |
-| Fewer than k unique words | Returns all available words |
+Document-reading functions may raise filesystem and decoding exceptions.
 
-The `get_top_words()` helper supports configurable values of `k`. The current CLI and `analyze_document()` function use a fixed value of five.
+The `get_top_words()` helper raises `ValueError` for negative values of k.
+
+### REST API
+
+FastAPI and Pydantic handle request validation.
+
+Requests with missing, null or incorrectly typed text fields return HTTP 422.
+
+Unexpected application failures may result in HTTP 500 responses.
 
 ## Automated Testing
 
-The project contains 30 automated test cases, including 24 unit test cases and six CLI integration tests.
+The project includes three levels of automated testing.
 
 ### Unit Tests
 
-Located in `tests/test_analyzer.py`.
+Location:
 
-| Function | Test Coverage |
-|---|---|
-| `read_document()` | Valid file, empty file, missing file |
-| `tokenize()` | Basic text, empty input, punctuation, whitespace, case normalisation, numbers and underscores |
-| `get_top_words()` | Top-k selection, zero k, negative k, fewer than k unique words |
-| `count_lines()` | Multiline text, empty text, trailing newline |
-| `analyze_document()` | Complete document statistics and empty input |
+```text
+tests/test_analyzer.py
+```
+
+These tests verify individual analysis functions, including document reading, tokenisation, line counting, frequency selection and complete document analysis.
 
 ### CLI Integration Tests
 
-Located in `tests/test_cli.py`.
+Location:
 
-The tests execute the application as a separate Python process using `subprocess.run()`.
-
-| Test Scenario | Expected Behaviour |
-|---|---|
-| Default output | Correct human-readable statistics |
-| JSON output | Valid JSON containing accurate statistics |
-| JSON flag before file path | Successful argument parsing |
-| Empty document | Zero counts and empty frequency dictionary |
-| Missing file | Error message and exit code `1` |
-| Missing required argument | Argument parsing error and exit code `2` |
-
-The tests use pytest's `tmp_path` fixture for isolated temporary documents and `sys.executable` to use the current Python interpreter.
-
-### Running Tests
-
-Execute all commands from the project root.
-
-Run the complete test suite:
-
-```bash
-python -m pytest
+```text
+tests/test_cli.py
 ```
 
-Run tests with detailed output:
+CLI integration tests use Python's `subprocess` module to execute the application and verify its output, exit codes and argument handling.
+
+### API Integration Tests
+
+Location:
+
+```text
+tests/test_api.py
+```
+
+API integration tests use FastAPI's `TestClient` to exercise HTTP endpoints without manually starting the Uvicorn server.
+
+The testing strategy covers:
+
+- Health endpoint availability.
+- Successful document analysis.
+- Empty and multiline document handling.
+- Invalid request payloads.
+- Missing and incorrectly typed fields.
+- HTTP response status codes.
+- Structured JSON response validation.
+
+### Run All Tests
 
 ```bash
 python -m pytest -v
 ```
 
-Run only unit tests:
+### Run Individual Test Suites
 
 ```bash
-python -m pytest tests/test_analyzer.py
+python -m pytest tests/test_analyzer.py -v
+python -m pytest tests/test_cli.py -v
+python -m pytest tests/test_api.py -v
 ```
 
-Run only CLI integration tests:
+### Inspect Test Collection
 
 ```bash
-python -m pytest tests/test_cli.py
+python -m pytest --collect-only -q
 ```
 
 ## Code Quality
@@ -322,60 +571,70 @@ Apply formatting:
 ruff format .
 ```
 
-## Technologies Used
+Verify installed dependency compatibility:
 
-- Python
-- argparse
-- pathlib
-- collections.Counter
-- Regular expressions
-- JSON
-- subprocess
-- pytest
-- Ruff
-- Git and GitHub
+```bash
+python -m pip check
+```
 
 ## Current Limitations
 
-- Supports UTF-8 plain-text documents only.
-- Loads the entire document into memory.
-- The CLI and analysis engine return a maximum of five frequent words.
+- Supports plain-text documents only.
+- Loads the complete document into memory.
+- Performs multiple text-processing passes.
+- Materialises all tokens before frequency calculation.
 - Contractions may be split into separate tokens.
-- Multilingual tokenisation and Unicode normalisation require improvements.
-- JSON object ordering does not guarantee portable ranking.
-- Error messages are not structured for machine-readable consumption.
+- Limited multilingual tokenisation and Unicode normalisation.
+- Analysis returns a maximum of five frequent words.
+- Analysis parameters are not configurable through the CLI or API.
+- API response structure is not enforced by a dedicated response model.
+- Unexpected API request fields are ignored by default.
+- No explicit API request-size limit.
+- No authentication, rate limiting or production deployment configuration.
+- Synchronous analysis may block the asynchronous API event loop.
 - Some filesystem validation errors may produce an unhandled traceback.
-- CLI integration tests assume execution from the project root.
-- Does not perform semantic or contextual text analysis.
+- Does not perform semantic analysis or contextual interpretation.
 
 ## Future Improvements
 
+### Performance and Scalability
+
+- Generator-based tokenisation.
+- Streaming and chunk-based document processing.
+- Reduced intermediate memory allocations.
+- Runtime and memory benchmarking.
+- Improved API concurrency handling.
+- Request-size validation.
+
 ### Application Interfaces
 
-- Expose document analysis through a REST API using FastAPI.
-- Introduce request and response validation.
-- Add API integration tests.
-- Package the application as an AI agent skill.
-- Explore MCP-based integration.
+- Explicit Pydantic response models.
+- Configurable analysis parameters.
+- Consistent handling of unexpected request fields.
+- Structured application-level error responses.
+- Improved API documentation.
 
 ### Document Processing
 
-- Configurable analysis parameters.
 - Stop-word filtering.
 - Improved contraction handling.
-- Unicode normalisation and multilingual tokenisation.
+- Unicode normalisation.
+- Multilingual tokenisation.
 - Reading time estimation.
 - Vocabulary diversity analysis.
 - PDF and DOCX support.
 
-### Software Engineering
+### AI Agent Integration
 
-- Formal JSON output schema.
-- Structured error responses.
-- Improved test coverage and portability.
-- Streaming document processing.
-- Runtime and memory benchmarking.
+- Package the application as a reusable agent skill.
+- Create operational SKILL.md instructions.
+- Test the skill with compatible AI agents.
+- Explore MCP-based tool integration.
 
 ## Agent Integration
 
-The proposed agent workflow, supported interfaces, output contract and acceptance criteria are documented in [docs/skill-design.md](docs/skill-design.md).
+The proposed agent workflow, supported interfaces, output contract, security considerations and acceptance criteria are documented in:
+
+[docs/skill-design.md](docs/skill-design.md)
+
+The CLI, Python interface and REST API are implemented. Agent skill packaging and agent-specific integration testing remain future milestones.
