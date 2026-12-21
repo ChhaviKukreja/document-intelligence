@@ -1,10 +1,9 @@
 import argparse
 import json
 import sys
-from collections import Counter
 from pathlib import Path
 
-from src.analyzer import read_document, tokenize
+from src.analyzer import analyze_document, read_document
 
 
 def main():
@@ -29,35 +28,28 @@ def main():
     # Read the document
     if args.file_path.is_file():
         try:
-            text, total_lines = read_document(args.file_path)
+            text = read_document(args.file_path)
         except (OSError, UnicodeError) as e:
             sys.exit(f"Error reading the document: {e}")
     else:
         sys.exit("Invalid/missing filepath. Try again")
-    words = tokenize(text)
-    freq = Counter(words)
-    total_words = len(words)
-    unique_words = len(freq)
-    top_5_words = freq.most_common(5)
+
+    analysis_output = analyze_document(text)
 
     # Display the results
     if args.json:
-        json_dict = {
-            "total_lines": total_lines,
-            "total_words": total_words,
-            "unique_words": unique_words,
-            "top_words": dict(top_5_words),
-        }
-        print(json.dumps(json_dict, indent=4))
+        print(json.dumps(analysis_output, indent=4))
     else:
         print("Document analysis")
         print("---------------------------------")
-        print(f"Total line count in the document : {total_lines}")
-        print(f"Total word count in the document : {total_words}")
-        print(f"Total count of unique words in the document : {unique_words} \n")
+        print(f"Total line count in the document : {analysis_output['total_lines']}")
+        print(f"Total word count in the document : {analysis_output['total_words']}")
+        print(
+            f"Total count of unique words in the document : {analysis_output['unique_words']} \n"
+        )
         print("Most frequent words: \n")
-        for k, v in top_5_words:
-            print(f"{k} : {v}")
+        for word, count in analysis_output["top_words"].items():
+            print(f"{word} : {count}")
 
 
 if __name__ == "__main__":
