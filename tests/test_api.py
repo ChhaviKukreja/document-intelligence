@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from src.api import app
@@ -14,7 +15,6 @@ def test_healthcheck():
 def test_analyze_document_api_happy_path():
     response = client.post(
         "/analyze",
-        headers={"Content-Type": "application/json"},
         json={"text": "AI helps engineers. Engineers build AI."},
     )
 
@@ -28,9 +28,7 @@ def test_analyze_document_api_happy_path():
 
 
 def test_analyze_document_api_empty_text():
-    response = client.post(
-        "/analyze", headers={"Content-Type": "application/json"}, json={"text": ""}
-    )
+    response = client.post("/analyze", json={"text": ""})
 
     assert response.status_code == 200
     assert response.json() == {
@@ -42,9 +40,7 @@ def test_analyze_document_api_empty_text():
 
 
 def test_analyze_document_api_whitespace():
-    response = client.post(
-        "/analyze", headers={"Content-Type": "application/json"}, json={"text": "    "}
-    )
+    response = client.post("/analyze", json={"text": "    "})
 
     assert response.status_code == 200
     assert response.json() == {
@@ -58,7 +54,6 @@ def test_analyze_document_api_whitespace():
 def test_analyze_document_api_multiline():
     response = client.post(
         "/analyze",
-        headers={"Content-Type": "application/json"},
         json={"text": "Hello\nWorld"},
     )
 
@@ -71,35 +66,8 @@ def test_analyze_document_api_multiline():
     }
 
 
-def test_analyze_document_api_missing_field():
-    response = client.post(
-        "/analyze", headers={"Content-Type": "application/json"}, json={}
-    )
-
-    assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", "text"]
-
-
-def test_analyze_document_api_invalid_type():
-    response = client.post(
-        "/analyze", headers={"Content-Type": "application/json"}, json={"text": 123}
-    )
-
-    assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", "text"]
-
-
-def test_analyze_document_api_null_text():
-    response = client.post(
-        "/analyze", headers={"Content-Type": "application/json"}, json={"text": None}
-    )
-
-    assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", "text"]
-
-
 def test_analyze_document_api_invalid_method():
-    response = client.get("/analyze", headers={"Content-Type": "application/json"})
+    response = client.get("/analyze")
 
     assert response.status_code == 405
     assert response.json()["detail"] == "Method Not Allowed"
@@ -108,9 +76,20 @@ def test_analyze_document_api_invalid_method():
 def test_analyze_document_api_invalid_endpoint():
     response = client.post(
         "/unknown",
-        headers={"Content-Type": "application/json"},
         json={"text": "Hello world"},
     )
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Not Found"
+
+
+@pytest.mark.parametrize(
+    "invalid_input",
+    [{}, {"text": 123}, {"text": None}],
+    ids=["missing_field", "invalid_type", "null_text"],
+)
+def test_analyze_document_invalid_input(invalid_input):
+    response = client.post("/analyze", json=invalid_input)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "text"]
